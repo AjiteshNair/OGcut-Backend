@@ -1,54 +1,59 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
+/**
+ * Thin wrapper around Supabase Storage. The client is created lazily on first
+ * use rather than in the constructor — a missing SUPABASE_* env var should
+ * make an upload fail with a clear message, not stop the whole API from
+ * booting (this service is instantiated at startup once it's registered).
+ */
 @Injectable()
 export class StorageService {
-  private supabase: SupabaseClient;
+  private client: SupabaseClient | null = null;
 
-  constructor() {
-    const supabaseUrl = process.env.SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  constructor(private readonly config: ConfigService) {}
 
-    if (!supabaseUrl || !supabaseKey) {
-      throw new Error('SUPABASE_URL and SUPABASE_KEY must be defined in .env');
+  private getClient(): SupabaseClient {
+    if (this.client) return this.client;
+
+    const url = this.config.get<string>('SUPABASE_URL');
+    const key =
+      this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY') || this.config.get<string>('SUPABASE_KEY');
+
+    if (!url || !key) {
+      throw new InternalServerErrorException(
+        'Image storage is not configured (set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)',
+      );
     }
 
-    this.supabase = createClient(supabaseUrl, supabaseKey);
+    this.client = createClient(url, key);
+    return this.client;
   }
 
-  /**
-   * Uploads a base64 image string to Supabase Storage
-   */
-  // src/storage/storage.service.ts
+  /** Uploads a file and returns its public URL. */
+  async uploadBuffer(bucket: string, path: string, buffer: Buffer, contentType: string): Promise<string> {
+    const client = this.getClient();
 
-    async uploadBase64Image(base64Data: string, bucket: string, path: string): Promise<string> {
-    console.log(`[StorageService] Starting upload to bucket "${bucket}" at path "${path}"`);
-
-    // Extract base64 buffer
-    const matches = base64Data.match(/^data:(.+);base64,(.+)$/);
-    const buffer = matches ? Buffer.from(matches[2], 'base64') : Buffer.from(base64Data, 'base64');
-    const contentType = matches ? matches[1] : 'image/png';
-
-    // Perform upload
-    const { data, error } = await this.supabase.storage
-        .from(bucket)
-        .upload(path, buffer, {
-        contentType,
-        upsert: true,
-        });
+    const { error } = await client.storage.from(bucket).upload(path, buffer, {
+      contentType,
+      upsert: false,
+    });
 
     if (error) {
-        console.error('[StorageService] Supabase Upload Error Details:', error);
-        throw new BadRequestException(`Supabase Upload Error: ${error.message}`);
+      throw new InternalServerErrorException(`Image upload failed: ${error.message}`);
     }
 
-    console.log('[StorageService] Upload success, response data:', data);
+    return client.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+  }
 
-    const { data: publicUrlData } = this.supabase.storage
-        .from(bucket)
-        .getPublicUrl(data.path);
-
-    console.log('[StorageService] Generated Public URL:', publicUrlData.publicUrl);
-    return publicUrlData.publicUrl;
+  /** Best-effort cleanup — used to avoid leaving orphaned files behind when a later step fails. */
+  async remove(bucket: string, paths: string[]): Promise<void> {
+    if (paths.length === 0) return;
+    try {
+      await this.getClient().storage.from(bucket).remove(paths);
+    } catch {
+      // Cleanup failing must never mask the original error.
     }
+  }
 }

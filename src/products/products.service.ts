@@ -1,15 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-
-export interface ProductResponse {
-  id: number;
-  name: string;
-  desc: string;
-  price: number;
-  type: string;
-  isActive: boolean;
-  images: string[];
-}
+import { ProductResponse, toProductResponse } from './product-response.mapper';
 
 @Injectable()
 export class ProductsService {
@@ -19,7 +10,8 @@ export class ProductsService {
     const products = await this.prisma.product.findMany({
       where: {
         isActive: true,
-        type: 'STANDARD'
+        type: 'STANDARD',
+        ...(category ? { category: { equals: category, mode: 'insensitive' } } : {}),
       },
       include: {
         images: {
@@ -33,17 +25,8 @@ export class ProductsService {
       },
     });
 
-    return products.map((product) => ({
-      id: product.id,
-      name: product.name,
-      desc: product.desc,
-      price: Number(product.price),
-      type: product.type,
-      isActive: product.isActive,
-      images: product.images.map((img) => img.imgurl), // Maps all fetched images to strings
-    }));
+    return products.map(toProductResponse);
   }
-
 
   async findPricesByIds(ids: number[]): Promise<Record<number, number>> {
     if (ids.length === 0) return {};
@@ -82,17 +65,6 @@ export class ProductsService {
       throw new NotFoundException(`Product with ID ${id} not found`);
     }
 
-    // Map directly to a sorted array of URL strings
-    const imageUrls = product.images.map((img) => img.imgurl);
-
-    return {
-      id: product.id,
-      name: product.name,
-      desc: product.desc,
-      price: Number(product.price),
-      type: product.type,
-      isActive: product.isActive,
-      images: imageUrls,
-    };
+    return toProductResponse(product);
   }
 }

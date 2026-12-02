@@ -11,43 +11,49 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.StorageService = void 0;
 const common_1 = require("@nestjs/common");
+const config_1 = require("@nestjs/config");
 const supabase_js_1 = require("@supabase/supabase-js");
 let StorageService = class StorageService {
-    supabase;
-    constructor() {
-        const supabaseUrl = process.env.SUPABASE_URL;
-        const supabaseKey = process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-        if (!supabaseUrl || !supabaseKey) {
-            throw new Error('SUPABASE_URL and SUPABASE_KEY must be defined in .env');
-        }
-        this.supabase = (0, supabase_js_1.createClient)(supabaseUrl, supabaseKey);
+    config;
+    client = null;
+    constructor(config) {
+        this.config = config;
     }
-    async uploadBase64Image(base64Data, bucket, path) {
-        console.log(`[StorageService] Starting upload to bucket "${bucket}" at path "${path}"`);
-        const matches = base64Data.match(/^data:(.+);base64,(.+)$/);
-        const buffer = matches ? Buffer.from(matches[2], 'base64') : Buffer.from(base64Data, 'base64');
-        const contentType = matches ? matches[1] : 'image/png';
-        const { data, error } = await this.supabase.storage
-            .from(bucket)
-            .upload(path, buffer, {
+    getClient() {
+        if (this.client)
+            return this.client;
+        const url = this.config.get('SUPABASE_URL');
+        const key = this.config.get('SUPABASE_SERVICE_ROLE_KEY') || this.config.get('SUPABASE_KEY');
+        if (!url || !key) {
+            throw new common_1.InternalServerErrorException('Image storage is not configured (set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)');
+        }
+        this.client = (0, supabase_js_1.createClient)(url, key);
+        return this.client;
+    }
+    async uploadBuffer(bucket, path, buffer, contentType) {
+        const client = this.getClient();
+        const { error } = await client.storage.from(bucket).upload(path, buffer, {
             contentType,
-            upsert: true,
+            upsert: false,
         });
         if (error) {
-            console.error('[StorageService] Supabase Upload Error Details:', error);
-            throw new common_1.BadRequestException(`Supabase Upload Error: ${error.message}`);
+            throw new common_1.InternalServerErrorException(`Image upload failed: ${error.message}`);
         }
-        console.log('[StorageService] Upload success, response data:', data);
-        const { data: publicUrlData } = this.supabase.storage
-            .from(bucket)
-            .getPublicUrl(data.path);
-        console.log('[StorageService] Generated Public URL:', publicUrlData.publicUrl);
-        return publicUrlData.publicUrl;
+        return client.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+    }
+    async remove(bucket, paths) {
+        if (paths.length === 0)
+            return;
+        try {
+            await this.getClient().storage.from(bucket).remove(paths);
+        }
+        catch {
+        }
     }
 };
 exports.StorageService = StorageService;
 exports.StorageService = StorageService = __decorate([
     (0, common_1.Injectable)(),
-    __metadata("design:paramtypes", [])
+    __metadata("design:paramtypes", [config_1.ConfigService])
 ], StorageService);
 //# sourceMappingURL=storage.service.js.map

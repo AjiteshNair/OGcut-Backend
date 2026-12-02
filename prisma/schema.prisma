@@ -61,6 +61,7 @@ model Product {
   desc      String        @db.Text
   price     Decimal       @db.Decimal(10, 2)
   type      ProductType   @default(STANDARD)
+  category  String?
   isActive  Boolean       @default(true) 
 
   images     ProductImage[]

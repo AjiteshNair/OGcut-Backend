@@ -1,13 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service';
-export interface ProductResponse {
-    id: number;
-    name: string;
-    desc: string;
-    price: number;
-    type: string;
-    isActive: boolean;
-    images: string[];
-}
+import { ProductResponse } from './product-response.mapper';
 export declare class ProductsService {
     private readonly prisma;
     constructor(prisma: PrismaService);

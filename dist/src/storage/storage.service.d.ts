@@ -1,5 +1,9 @@
+import { ConfigService } from '@nestjs/config';
 export declare class StorageService {
-    private supabase;
-    constructor();
-    uploadBase64Image(base64Data: string, bucket: string, path: string): Promise<string>;
+    private readonly config;
+    private client;
+    constructor(config: ConfigService);
+    private getClient;
+    uploadBuffer(bucket: string, path: string, buffer: Buffer, contentType: string): Promise<string>;
+    remove(bucket: string, paths: string[]): Promise<void>;
 }

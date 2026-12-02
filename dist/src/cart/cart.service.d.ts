@@ -48,6 +48,7 @@ export declare class CartService {
                     desc: string;
                     price: import("@prisma/client-runtime-utils").Decimal;
                     type: import("@prisma/client").$Enums.ProductType;
+                    category: string | null;
                 };
                 placements: {
                     id: number;
@@ -105,6 +106,7 @@ export declare class CartService {
                 desc: string;
                 price: import("@prisma/client-runtime-utils").Decimal;
                 type: import("@prisma/client").$Enums.ProductType;
+                category: string | null;
             };
             placements: {
                 id: number;

@@ -12,6 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.ProductsService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../prisma/prisma.service");
+const product_response_mapper_1 = require("./product-response.mapper");
 let ProductsService = class ProductsService {
     prisma;
     constructor(prisma) {
@@ -21,7 +22,8 @@ let ProductsService = class ProductsService {
         const products = await this.prisma.product.findMany({
             where: {
                 isActive: true,
-                type: 'STANDARD'
+                type: 'STANDARD',
+                ...(category ? { category: { equals: category, mode: 'insensitive' } } : {}),
             },
             include: {
                 images: {
@@ -34,15 +36,7 @@ let ProductsService = class ProductsService {
                 id: 'asc',
             },
         });
-        return products.map((product) => ({
-            id: product.id,
-            name: product.name,
-            desc: product.desc,
-            price: Number(product.price),
-            type: product.type,
-            isActive: product.isActive,
-            images: product.images.map((img) => img.imgurl),
-        }));
+        return products.map(product_response_mapper_1.toProductResponse);
     }
     async findPricesByIds(ids) {
         if (ids.length === 0)
@@ -76,16 +70,7 @@ let ProductsService = class ProductsService {
         if (!product) {
             throw new common_1.NotFoundException(`Product with ID ${id} not found`);
         }
-        const imageUrls = product.images.map((img) => img.imgurl);
-        return {
-            id: product.id,
-            name: product.name,
-            desc: product.desc,
-            price: Number(product.price),
-            type: product.type,
-            isActive: product.isActive,
-            images: imageUrls,
-        };
+        return (0, product_response_mapper_1.toProductResponse)(product);
     }
 };
 exports.ProductsService = ProductsService;
