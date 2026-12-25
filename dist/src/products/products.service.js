@@ -18,6 +18,17 @@ let ProductsService = class ProductsService {
     constructor(prisma) {
         this.prisma = prisma;
     }
+    toProductResponse(product) {
+        return {
+            id: product.id,
+            name: product.name,
+            desc: product.desc,
+            price: Number(product.price),
+            type: product.type,
+            isActive: product.isActive,
+            images: product.images.map((img) => img.imgurl),
+        };
+    }
     async findAll(category) {
         const products = await this.prisma.product.findMany({
             where: {
