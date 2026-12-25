@@ -11,6 +11,9 @@ export interface PaymentGatewayClient {
   /** Verifies the signature the gateway's checkout returns after a successful payment. */
   verifySignature(gatewayOrderId: string, gatewayPaymentId: string, signature: string): boolean;
 
+  /** Verifies a server-to-server webhook call, given the exact raw request body and its signature header. */
+  verifyWebhookSignature(rawBody: Buffer, signature: string): boolean;
+
   /** The public key/id the frontend needs to open the gateway's checkout modal. */
   getPublicKeyId(): string;
 }

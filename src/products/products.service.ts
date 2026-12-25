@@ -1,25 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProductResponse, toProductResponse } from './product-response.mapper';
-
-type ProductWithImages = Prisma.ProductGetPayload<{ include: { images: true } }>;
 
 @Injectable()
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
-
-  private toProductResponse(product: ProductWithImages): ProductResponse {
-    return {
-      id: product.id,
-      name: product.name,
-      desc: product.desc,
-      price: Number(product.price),
-      type: product.type,
-      isActive: product.isActive,
-      images: product.images.map((img) => img.imgurl),
-    };
-  }
 
   async findAll(category?: string): Promise<ProductResponse[]> {
     const products = await this.prisma.product.findMany({
@@ -40,11 +25,7 @@ export class ProductsService {
       },
     });
 
-<<<<<<< HEAD
     return products.map(toProductResponse);
-=======
-    return products.map((product) => this.toProductResponse(product));
->>>>>>> 2358acd4e063bee18872b42ad5123df6efe6b85c
   }
 
   async findPricesByIds(ids: number[]): Promise<Record<number, number>> {
@@ -69,8 +50,9 @@ export class ProductsService {
   }
 
   async findOne(id: number): Promise<ProductResponse> {
-    const product = await this.prisma.product.findUnique({
-      where: { id },
+    const product = await this.prisma.product.findFirst({
+      // Hidden items behave as if they don't exist for the public store.
+      where: { id, isActive: true },
       include: {
         images: {
           orderBy: {
@@ -84,10 +66,6 @@ export class ProductsService {
       throw new NotFoundException(`Product with ID ${id} not found`);
     }
 
-<<<<<<< HEAD
     return toProductResponse(product);
-=======
-    return this.toProductResponse(product);
->>>>>>> 2358acd4e063bee18872b42ad5123df6efe6b85c
   }
 }

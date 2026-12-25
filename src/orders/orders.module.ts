@@ -4,14 +4,17 @@ import { OrdersService } from './orders.service';
 import { AdminOrdersService } from './admin-orders.service';
 import { OrderPaymentsService } from './order-payments.service';
 import { RazorpayClient } from './razorpay.client';
+import { RazorpayWebhookController } from './razorpay-webhook.controller';
+import { RazorpayWebhookService } from './razorpay-webhook.service';
 import { PAYMENT_GATEWAY } from './interfaces/payment-gateway.interface';
 
 @Module({
-  controllers: [OrdersController],
+  controllers: [OrdersController, RazorpayWebhookController],
   providers: [
     OrdersService,
     AdminOrdersService,
     OrderPaymentsService,
+    RazorpayWebhookService,
     RazorpayClient,
     // Binds the PaymentGatewayClient abstraction to RazorpayClient.
     // Swapping providers later (or adding a second one) means writing a

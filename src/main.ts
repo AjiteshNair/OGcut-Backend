@@ -19,7 +19,19 @@ async function bootstrap() {
   );
 
   // 2. Increase payload size limit for base64 image strings
-  app.use(json({ limit: '50mb' }));
+  app.use(
+    json({
+      limit: '50mb',
+      // Razorpay signs the exact bytes it sends, so the webhook route needs
+      // them untouched — re-serializing parsed JSON would change the bytes
+      // and break verification. Kept for that route only.
+      verify: (req: any, _res, buf: Buffer) => {
+        if (req.originalUrl?.includes('/payments/razorpay/webhook')) {
+          req.rawBody = buf;
+        }
+      },
+    }),
+  );
   app.use(urlencoded({ limit: '50mb', extended: true }));
 
   // 3. Enable CORS for the frontend origin(s)
