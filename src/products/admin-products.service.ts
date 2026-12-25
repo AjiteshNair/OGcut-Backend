@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
@@ -127,6 +127,51 @@ export class AdminProductsService {
 
     const product = await this.prisma.product.findUnique({ where: { id }, include: WITH_IMAGES });
     return { success: true, data: toProductResponse(product!) };
+  }
+
+  /**
+   * Permanently deletes a product and its photos. Refused (409) when the item
+   * is the design studio's base product or appears in any past order — order
+   * history must keep pointing at real products, so those can only be hidden.
+   */
+  async remove(id: number) {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      include: { images: true },
+    });
+    if (!product) {
+      throw new NotFoundException(`Product with ID ${id} not found`);
+    }
+
+    if (product.type === 'CUSTOMIZABLE') {
+      throw new ConflictException(
+        'Customizable base items power the design studio and can’t be deleted. Hide it from the store instead if needed.',
+      );
+    }
+
+    const orderCount = await this.prisma.orderItem.count({ where: { pid: id } });
+    if (orderCount > 0) {
+      throw new ConflictException(
+        `This item appears in ${orderCount} past order${orderCount === 1 ? '' : 's'}, so it can’t be deleted. Hide it from the store instead.`,
+      );
+    }
+
+    try {
+      // Photo rows are removed with the product by the database (onDelete: Cascade).
+      await this.prisma.product.delete({ where: { id } });
+    } catch (error) {
+      // An order was placed for it between the check above and now — the
+      // database's own Restrict rule caught it.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+        throw new ConflictException('This item was just ordered, so it can’t be deleted. Hide it from the store instead.');
+      }
+      throw error;
+    }
+
+    // Only after the database row is gone is it safe to delete the files.
+    await this.productImages.removeByUrls(product.images.map((image) => image.imgurl));
+
+    return { success: true, data: { id } };
   }
 
   async setActive(id: number, isActive: boolean) {
