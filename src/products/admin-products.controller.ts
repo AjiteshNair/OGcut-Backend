@@ -4,6 +4,7 @@ import { AdminGuard } from '../auth/guards/admin.guard';
 import { AdminProductsService } from './admin-products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { SetProductActiveDto } from './dto/set-product-active.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
 
 @Controller('admin/products')
 @UseGuards(JwtAuthGuard, AdminGuard)
@@ -18,6 +19,11 @@ export class AdminProductsController {
   @Post()
   create(@Body() dto: CreateProductDto) {
     return this.adminProductsService.create(dto);
+  }
+
+  @Patch(':id')
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateProductDto) {
+    return this.adminProductsService.update(id, dto);
   }
 
   @Patch(':id/active')
